@@ -69,12 +69,12 @@
     {
       "name": "csharp",
       "category": "languages",
-      "url": "https://github.com/dotnet/csharplang.git",
-      "commit": "a8849caba00c74e4fe1ac8763273ad4ef2d8dfca",
+      "url": "https://github.com/dotnet/csharpstandard.git",
+      "commit": "4071193271c836b3d2038a755f973795c4f223db",
       "paths": [
-        "spec"
+        "standard"
       ],
-      "description": "C# language specification markdown"
+      "description": "ECMA C# language standard specification markdown (draft-v8)"
     },
     {
       "name": "gleam",
