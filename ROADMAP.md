@@ -37,7 +37,7 @@ No milestone advances until all 5 steps pass:
 
 ---
 
-### M1 — Compiler Kernel & Frontend Lexer `[ ]`
+### M1 — Compiler Kernel & Frontend Lexer `[x]`
 - **Scope:**
   - Wire `-collection:norn=src` and `src/cli` into `build.odin` and `ols.json`; add GitHub Actions CI running `odin run build.odin -file -- ci`.
   - `src/source`: 64-byte-padded UTF-8 source buffers (no BOM, max `2 GiB - 1`), 8-byte `Span`, lazy newline table, lazy ASCII-fast-path UTF-16 `Position_Map`.
