@@ -20,3 +20,8 @@ NORN is an explicit, modern, AI-first programming language for the JavaScript/Ty
 - Treat safety and security as first-class concerns—prioritize memory safety, clear ownership and lifetimes, bounds checks, and safe handling of untrusted input.
 - Keep local complexity manageable within the realities of compiler code, without enforcing arbitrary file-size limits; larger cohesive files are fine when they keep related logic together.
 - **Comments:** Avoid filler comments that merely restate the code. Add concise, high-signal comments where they help future readers and AI agents understand non-obvious intent, invariants, or tricky edge cases.
+
+## Git
+
+- Keep commits atomic and logically split—do not bundle unrelated changes into one commit.
+- Write short, direct commit messages in English; avoid long essays or filler bullet lists, adding a brief body only when non-obvious context is genuinely needed.
