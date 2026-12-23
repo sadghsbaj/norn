@@ -2,9 +2,12 @@ package build
 
 import "core:fmt"
 import "core:os"
+import "core:slice"
 import "core:strings"
 
 SRC_DIR :: "src"
+CLI_DIR :: "src/cli"
+COLLECTION_FLAG :: "-collection:norn=src"
 TOOLS_DIR :: "tools"
 FETCH_REFS_TOOL :: "tools/fetch_refs.odin"
 OUT_DIR :: "out"
@@ -82,7 +85,7 @@ print_help :: proc() {
 	fmt.println("  refs       Sync external reference repositories into refs/")
 	fmt.println("  build      Build debug compiler binary into out/")
 	fmt.println("  release    Build optimized compiler binary into out/")
-	fmt.println("  ci         Run fmt-check, check, and test")
+	fmt.println("  ci         Run fmt-check, check, test, and build verification")
 	fmt.println("  clean      Remove build artifacts")
 	fmt.println("  help       Show this help message")
 }
@@ -111,12 +114,7 @@ cmd_fmt :: proc() -> int {
 
 cmd_fmt_check :: proc() -> int {
 	files := make([dynamic]string)
-	defer {
-		for file in files {
-			delete(file)
-		}
-		delete(files)
-	}
+	defer destroy_string_list(&files)
 
 	append(&files, strings.clone("build.odin"))
 	if has_odin_files(SRC_DIR) {
@@ -129,6 +127,8 @@ cmd_fmt_check :: proc() -> int {
 			return 1
 		}
 	}
+
+	slice.sort(files[:])
 
 	unformatted := 0
 	for file in files {
@@ -158,29 +158,95 @@ cmd_check :: proc() -> int {
 		return code
 	}
 
-	if code := run_odin_strict("check", {FETCH_REFS_TOOL, "-file"}); code != 0 {
-		return code
+	tool_files := make([dynamic]string)
+	defer destroy_string_list(&tool_files)
+
+	if !collect_direct_odin_files(TOOLS_DIR, &tool_files) {
+		return 1
 	}
 
-	if has_odin_files(SRC_DIR) {
-		return run_odin_strict("check", {SRC_DIR})
+	for tool in tool_files {
+		if code := run_odin_strict("check", {tool, "-file"}); code != 0 {
+			return code
+		}
 	}
 
-	fmt.println("note: no .odin files in src/ yet; skipped checking src/")
+	pkgs := make([dynamic]Package_Dir)
+	defer destroy_package_dirs(&pkgs)
+
+	if !collect_odin_packages(SRC_DIR, &pkgs) {
+		return 1
+	}
+
+	if len(pkgs) == 0 {
+		fmt.println("note: no .odin files in src/ yet; skipped checking src/")
+		return 0
+	}
+
+	for pkg in pkgs {
+		code: int
+		if is_cli_dir(pkg.path) {
+			code = run_odin_strict("check", {pkg.path, COLLECTION_FLAG})
+		} else {
+			code = run_odin_strict("check", {pkg.path, "-no-entry-point", COLLECTION_FLAG})
+		}
+		if code != 0 {
+			return code
+		}
+	}
+
 	return 0
 }
 
 cmd_test :: proc() -> int {
-	if code := run_odin_test({FETCH_REFS_TOOL, "-file"}); code != 0 {
-		return code
+	tool_files := make([dynamic]string)
+	defer destroy_string_list(&tool_files)
+
+	if !collect_direct_odin_files(TOOLS_DIR, &tool_files) {
+		return 1
 	}
 
-	if !has_odin_files(SRC_DIR) {
+	for tool in tool_files {
+		has_tests, read_ok := file_has_tests(tool)
+		if !read_ok {
+			return 1
+		}
+		if !has_tests {
+			continue
+		}
+		if code := run_odin_test({tool, "-file"}); code != 0 {
+			return code
+		}
+	}
+
+	pkgs := make([dynamic]Package_Dir)
+	defer destroy_package_dirs(&pkgs)
+
+	if !collect_odin_packages(SRC_DIR, &pkgs) {
+		return 1
+	}
+
+	if len(pkgs) == 0 {
 		fmt.println("note: no .odin files in src/ yet; skipped compiler tests")
 		return 0
 	}
 
-	return run_odin_test({SRC_DIR, "-all-packages"})
+	ran_tests := 0
+	for pkg in pkgs {
+		if !pkg.has_tests {
+			continue
+		}
+		if code := run_odin_test({pkg.path, COLLECTION_FLAG}); code != 0 {
+			return code
+		}
+		ran_tests += 1
+	}
+
+	if ran_tests == 0 {
+		fmt.println("note: no *_test.odin files in src/ yet; skipped compiler tests")
+	}
+
+	return 0
 }
 
 cmd_refs :: proc(extra_args: []string) -> int {
@@ -213,8 +279,8 @@ cmd_refs :: proc(extra_args: []string) -> int {
 }
 
 cmd_build :: proc(release: bool) -> int {
-	if !has_odin_files(SRC_DIR) {
-		fmt.eprintln("error: no .odin files in src/ yet; nothing to build")
+	if !has_direct_odin_files(CLI_DIR) {
+		fmt.eprintf("error: no .odin files in %s/ yet; nothing to build\n", CLI_DIR)
 		return 1
 	}
 
@@ -227,10 +293,10 @@ cmd_build :: proc(release: bool) -> int {
 
 	if release {
 		// Keep bounds checks enabled in release builds per safety policy.
-		return run_odin_strict("build", {SRC_DIR, "-o:speed", "-out:" + BIN_PATH})
+		return run_odin_strict("build", {CLI_DIR, COLLECTION_FLAG, "-o:speed", "-out:" + BIN_PATH})
 	}
 
-	return run_odin_strict("build", {SRC_DIR, "-debug", "-out:" + BIN_PATH})
+	return run_odin_strict("build", {CLI_DIR, COLLECTION_FLAG, "-debug", "-out:" + BIN_PATH})
 }
 
 cmd_ci :: proc() -> int {
@@ -240,7 +306,30 @@ cmd_ci :: proc() -> int {
 	if code := cmd_check(); code != 0 {
 		return code
 	}
-	return cmd_test()
+	if code := cmd_test(); code != 0 {
+		return code
+	}
+	if has_direct_odin_files(CLI_DIR) {
+		return verify_ci_build()
+	}
+	return 0
+}
+
+verify_ci_build :: proc() -> int {
+	tmp_dir, out_bin, tmp_ok := make_temp_binary_path("norn-ci-build")
+	if !tmp_ok {
+		return 1
+	}
+	defer {
+		_ = os.remove_all(tmp_dir)
+		delete(tmp_dir)
+		delete(out_bin)
+	}
+
+	out_flag := strings.concatenate({"-out:", out_bin})
+	defer delete(out_flag)
+
+	return run_odin_strict("build", {CLI_DIR, COLLECTION_FLAG, "-debug", out_flag})
 }
 
 cmd_clean :: proc() -> int {
@@ -255,6 +344,103 @@ cmd_clean :: proc() -> int {
 
 	fmt.printf("removed %s/\n", OUT_DIR)
 	return 0
+}
+
+Package_Dir :: struct {
+	path:      string,
+	has_tests: bool,
+}
+
+destroy_string_list :: proc(items: ^[dynamic]string) {
+	for item in items {
+		delete(item)
+	}
+	delete(items^)
+}
+
+destroy_package_dirs :: proc(pkgs: ^[dynamic]Package_Dir) {
+	for pkg in pkgs {
+		delete(pkg.path)
+	}
+	delete(pkgs^)
+}
+
+is_cli_dir :: proc(dir: string) -> bool {
+	when ODIN_OS == .Windows {
+		return dir == CLI_DIR || dir == "src\\cli"
+	} else {
+		return dir == CLI_DIR
+	}
+}
+
+collect_direct_odin_files :: proc(dir: string, files: ^[dynamic]string) -> bool {
+	if !os.is_directory(dir) {
+		return true
+	}
+
+	entries, err := os.read_all_directory_by_path(dir, context.allocator)
+	if err != nil {
+		fmt.eprintf("error: failed reading %s/: %s\n", dir, os.error_string(err))
+		return false
+	}
+	defer os.file_info_slice_delete(entries, context.allocator)
+
+	for entry in entries {
+		if entry.type != .Regular || !strings.has_suffix(entry.name, ".odin") {
+			continue
+		}
+
+		path, join_err := os.join_path({dir, entry.name}, context.allocator)
+		if join_err != nil {
+			fmt.eprintf("error: failed constructing path for %s/%s\n", dir, entry.name)
+			return false
+		}
+		append(files, path)
+	}
+
+	slice.sort(files[:])
+	return true
+}
+
+file_has_tests :: proc(path: string) -> (has_tests: bool, ok: bool) {
+	data, err := os.read_entire_file(path, context.allocator)
+	if err != nil {
+		fmt.eprintf("error: failed reading %s: %s\n", path, os.error_string(err))
+		return false, false
+	}
+	defer delete(data)
+
+	content := string(data)
+	for line in strings.split_lines_iterator(&content) {
+		trimmed := strings.trim_space(line)
+		if strings.has_prefix(trimmed, "@(test)") ||
+		   strings.has_prefix(trimmed, "@(test,") ||
+		   strings.has_prefix(trimmed, "@(test ") {
+			return true, true
+		}
+	}
+
+	return false, true
+}
+
+has_direct_odin_files :: proc(dir: string) -> bool {
+	if !os.is_directory(dir) {
+		return false
+	}
+
+	entries, err := os.read_all_directory_by_path(dir, context.allocator)
+	if err != nil {
+		return false
+	}
+	defer os.file_info_slice_delete(entries, context.allocator)
+
+	for entry in entries {
+		if entry.type == .Regular && strings.has_suffix(entry.fullpath, ".odin") {
+			return true
+		}
+	}
+
+	return false
 }
 
 has_odin_files :: proc(root: string) -> bool {
@@ -272,6 +458,83 @@ has_odin_files :: proc(root: string) -> bool {
 	}
 
 	return false
+}
+
+collect_odin_packages :: proc(root: string, pkgs: ^[dynamic]Package_Dir) -> bool {
+	if !os.is_directory(root) {
+		return true
+	}
+
+	cwd, cwd_err := os.get_working_directory(context.allocator)
+	if cwd_err != nil {
+		fmt.eprintf("error: failed to get working directory: %s\n", os.error_string(cwd_err))
+		return false
+	}
+	defer delete(cwd)
+
+	seen := make(map[string]int)
+	defer delete(seen)
+
+	w := os.walker_create(root)
+	defer os.walker_destroy(&w)
+
+	for info in os.walker_walk(&w) {
+		if info.type != .Regular || !strings.has_suffix(info.fullpath, ".odin") {
+			continue
+		}
+
+		is_test := strings.has_suffix(info.fullpath, "_test.odin")
+		raw_dir := os.dir(info.fullpath)
+		rel_dir, rel_ok := to_workspace_rel_path(cwd, raw_dir)
+		if !rel_ok {
+			return false
+		}
+
+		if idx, exists := seen[rel_dir]; exists {
+			delete(rel_dir)
+			if is_test {
+				pkgs[idx].has_tests = true
+			}
+			continue
+		}
+
+		idx := len(pkgs)
+		append(pkgs, Package_Dir{path = rel_dir, has_tests = is_test})
+		seen[rel_dir] = idx
+	}
+
+	if err_path, walk_err := os.walker_error(&w); walk_err != nil {
+		fmt.eprintf("error: failed walking %s: %s\n", err_path, os.error_string(walk_err))
+		return false
+	}
+
+	slice.sort_by(pkgs[:], proc(a, b: Package_Dir) -> bool {
+		return a.path < b.path
+	})
+
+	return true
+}
+
+to_workspace_rel_path :: proc(cwd: string, dir: string) -> (rel: string, ok: bool) {
+	if os.is_absolute_path(dir) {
+		path, err := os.get_relative_path(cwd, dir, context.allocator)
+		if err != nil {
+			fmt.eprintf(
+				"error: failed resolving relative path for %s: %s\n",
+				dir,
+				os.error_string(err),
+			)
+			return "", false
+		}
+		return path, true
+	}
+
+	cleaned, clean_err := os.clean_path(dir, context.allocator)
+	if clean_err != nil {
+		fmt.eprintf("error: failed normalizing path %s\n", dir)
+		return "", false
+	}
+	return cleaned, true
 }
 
 run_odin_test :: proc(target_args: []string) -> int {

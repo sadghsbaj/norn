@@ -1,9 +1,15 @@
 {
 	"$schema": "https://raw.githubusercontent.com/DanielGavin/ols/master/misc/ols.schema.json",
+	"collections": [
+		{
+			"name": "norn",
+			"path": "src"
+		}
+	],
 	"enable_format": true,
 	"enable_hover": true,
 	"enable_document_symbols": true,
 	"enable_semantic_tokens": true,
 	"enable_snippets": true,
-	"checker_args": "-vet -vet-using-param -vet-tabs -vet-nil-deref -vet-uninitialized -vet-atomic-access -strict-style -disallow-do -warnings-as-errors"
+	"checker_args": "-vet -vet-using-param -vet-tabs -vet-nil-deref -vet-uninitialized -vet-atomic-access -strict-style -disallow-do -warnings-as-errors -sandbox-root:."
 }

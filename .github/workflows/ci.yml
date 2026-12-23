@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ODIN_VERSION: dev-2026-12
+  OLS_VERSION: dev-2026-12
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Ensure Clang, LLD, and ASan runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang lld
+          clang_major="$(clang -dumpversion | cut -d. -f1)"
+          if apt-cache show "libclang-rt-${clang_major}-dev" >/dev/null 2>&1; then
+            sudo apt-get install -y --no-install-recommends "libclang-rt-${clang_major}-dev"
+          elif apt-cache show libclang-rt-dev >/dev/null 2>&1; then
+            sudo apt-get install -y --no-install-recommends libclang-rt-dev
+          fi
+          clang --version
+          ld.lld --version
+
+      - name: Cache Odin toolchain
+        id: cache-odin
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/odin
+          key: odin-${{ runner.os }}-${{ env.ODIN_VERSION }}
+
+      - name: Install Odin
+        if: steps.cache-odin.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "$HOME/.local/odin"
+          curl -fsSL "https://github.com/odin-lang/Odin/releases/download/${ODIN_VERSION}/odin-linux-amd64-${ODIN_VERSION}.tar.gz" \
+            | tar -xz --strip-components=1 -C "$HOME/.local/odin"
+
+      - name: Add toolchain to PATH
+        run: |
+          echo "$HOME/.local/odin" >> "$GITHUB_PATH"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Cache odinfmt
+        id: cache-odinfmt
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/bin/odinfmt
+          key: odinfmt-${{ runner.os }}-${{ env.ODIN_VERSION }}-${{ env.OLS_VERSION }}
+
+      - name: Build odinfmt
+        if: steps.cache-odinfmt.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch "${OLS_VERSION}" https://github.com/DanielGavin/ols.git /tmp/ols
+          (cd /tmp/ols && ./odinfmt.sh)
+          install -Dm755 /tmp/ols/odinfmt "$HOME/.local/bin/odinfmt"
+          rm -rf /tmp/ols
+
+      - name: Run CI checks
+        run: |
+          odin version
+          odin run build.odin -file -- ci
+          odin run build.odin -file -- build
+          ./out/norn version
