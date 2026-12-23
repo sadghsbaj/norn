@@ -19,7 +19,7 @@ Build one thin, complete end-to-end slice before expanding language breadth:
 - **Supported language subset:**
   - Primitives: `f64`, `i32`, `u32`, `bigint`, `string`, `bool`, `void`/`never`
   - Declarations & visibility: `pub`, `let`, `let mut`, `const`, `struct` (with `mut` and optional `?:` fields), `distinct type`, `enum` (unit + inline-record payloads), `fn`, `fn Type::method`, `import` (acyclic multi-file)
-  - Control flow & errors: `if`/`else` (stmt & expr), `match` (exhaustive), `guard ... else`, `for ... in ...` (`0..<n`, `0..=n`, arrays), `while`, `loop`, `defer`, `Result[T, E]` + `?`, `T?` + `?.` + `??`
+  - Control flow & errors: `if`/`else` (stmt & expr), `match` (exhaustive), `guard ... else`, `for ... in ...` (`0..<n`, `0..=n`, arrays), `while`, `loop`, `defer`, `Result[T, E]` + `.try`, `T?` + `some`/`none` + `?.` + `??`
 - **Compiler implementation (`src/`):**
   - `source`, `diag` (human + `--format=json`), `intern`, `lexer` (`#soa` + trivia side-table), `ast` (`#soa` + `extra_data`), `parser` (LL(1)/LL(2) + partial-order Pratt + brace-balanced recovery)
   - `sema` (acyclic module graph, explicit signature check, local inference, definite assignment, non-shadowing, exhaustiveness)
@@ -37,8 +37,8 @@ Build one thin, complete end-to-end slice before expanding language breadth:
 
 - **Language & compiler features:**
   - Unconstrained generics `[T]` across functions, structs, enums, and `.d.ts`
-  - Scoped `extern` blocks (`extern "mod"`, `extern global`, `extern type`, `throws` -> `Result[T, JsError]`, `JsNull[T]`, `JsNullable[T]`)
-  - `async fn` / `await` with floating-Promise compile errors
+  - Scoped `extern` blocks (`extern "mod"`, `extern`, `type` with `@new`/static/instance methods, `throws` -> `Result[T, JsError]`, `JsNull[T]`, `JsNullable[T]`)
+  - `async fn` / `.await` with floating-Promise compile errors
   - `pub opaque type`, `@tag` / `@as` ADT interop annotations
   - SWAR-accelerated VLQ source maps (`.js.map`)
   - Lock-free multi-threaded driver (Phase 1 & Phase 3 worker threads)
