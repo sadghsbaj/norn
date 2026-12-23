@@ -1,0 +1,224 @@
+{
+  "refs": [
+    {
+      "name": "rust",
+      "category": "languages",
+      "url": "https://github.com/rust-lang/reference.git",
+      "commit": "e88e83147c199adbf35ebf3619278fb20d310037",
+      "paths": [
+        "src"
+      ],
+      "description": "The Rust Reference specification markdown"
+    },
+    {
+      "name": "odin",
+      "category": "languages",
+      "url": "https://github.com/odin-lang/odin-lang.org.git",
+      "commit": "b1a611e8f8dbb12bda37b5104fc153de9ee4daaa",
+      "paths": [
+        "content/docs",
+        "content/spec"
+      ],
+      "description": "Odin official language documentation and grammar spec"
+    },
+    {
+      "name": "odin-compiler",
+      "category": "languages",
+      "url": "https://github.com/odin-lang/Odin.git",
+      "commit": "a0f85adaeb7ba85b7c0aed902172cf5cf9023076",
+      "paths": [
+        "odin.ebnf",
+        "examples/demo/demo.odin",
+        "src/tokenizer.cpp",
+        "src/parser.hpp",
+        "src/parser.cpp",
+        "src/parser_pos.cpp"
+      ],
+      "description": "Odin EBNF grammar, annotated demo, and compiler lexer/parser"
+    },
+    {
+      "name": "zig",
+      "category": "languages",
+      "url": "https://github.com/ziglang/zig.git",
+      "commit": "18ce961fca33704095d3d09ddbc34703164812d0",
+      "paths": [
+        "doc/langref.html.in",
+        "doc/langref",
+        "lib/std/zig"
+      ],
+      "exclude_dirs": [
+        "c_translation",
+        "llvm",
+        "system"
+      ],
+      "description": "Zig language reference and std.zig tokenizer/parser/AST"
+    },
+    {
+      "name": "swift",
+      "category": "languages",
+      "url": "https://github.com/swiftlang/swift-book.git",
+      "commit": "16a2a4caa408c86fc85bde1e1dfff4745b6e454c",
+      "paths": [
+        "TSPL.docc/The-Swift-Programming-Language.md",
+        "TSPL.docc/GuidedTour",
+        "TSPL.docc/LanguageGuide",
+        "TSPL.docc/ReferenceManual"
+      ],
+      "description": "The Swift Programming Language book (TSPL)"
+    },
+    {
+      "name": "csharp",
+      "category": "languages",
+      "url": "https://github.com/dotnet/csharplang.git",
+      "commit": "a8849caba00c74e4fe1ac8763273ad4ef2d8dfca",
+      "paths": [
+        "spec"
+      ],
+      "description": "C# language specification markdown"
+    },
+    {
+      "name": "gleam",
+      "category": "languages",
+      "url": "https://github.com/gleam-lang/gleam.git",
+      "commit": "b55dc18ec262a80206b5609aa397b1911ffdc92d",
+      "paths": [
+        "compiler-core/src/ast.rs",
+        "compiler-core/src/ast",
+        "compiler-core/src/parse.rs",
+        "compiler-core/src/parse",
+        "compiler-core/src/type_.rs",
+        "compiler-core/src/type_",
+        "compiler-core/src/javascript.rs",
+        "compiler-core/src/javascript",
+        "compiler-core/src/exhaustiveness.rs",
+        "compiler-core/src/exhaustiveness"
+      ],
+      "description": "Gleam parser, type checker, exhaustiveness, and JS/d.ts codegen"
+    },
+    {
+      "name": "gleam-tour",
+      "category": "languages",
+      "url": "https://github.com/gleam-lang/language-tour.git",
+      "commit": "c033cc1fd8dbcad321e94011fa8faf5346fb5395",
+      "paths": [
+        "src/content"
+      ],
+      "description": "Gleam official language tour lessons"
+    },
+    {
+      "name": "rescript",
+      "category": "languages",
+      "url": "https://github.com/rescript-lang/rescript-lang.org.git",
+      "commit": "6e5f0b722595af2f5d5515ff5abda23f010f1ecc",
+      "paths": [
+        "apps/docs/markdown-pages/docs/manual",
+        "apps/docs/markdown-pages/docs/guides",
+        "apps/docs/markdown-pages/syntax-lookup"
+      ],
+      "description": "ReScript language manual, guides, and syntax lookup"
+    },
+    {
+      "name": "rescript-compiler",
+      "category": "languages",
+      "url": "https://github.com/rescript-lang/rescript.git",
+      "commit": "81b4dd47a6e84dbb4424d62d0eac7ebf1936b608",
+      "paths": [
+        "syntax",
+        "compiler/gentype",
+        "compiler/frontend/JSX.md",
+        "tests/gentype_tests"
+      ],
+      "description": "ReScript parser/printer, genType TS interop, and genType tests"
+    },
+    {
+      "name": "go",
+      "category": "languages",
+      "url": "https://github.com/golang/go.git",
+      "commit": "064367fc155b98a87caf3d7b2c421e8caf0519c2",
+      "paths": [
+        "doc/go_spec.html",
+        "doc/go_mem.html"
+      ],
+      "description": "Go language specification and memory model"
+    },
+    {
+      "name": "moonbit",
+      "category": "languages",
+      "url": "https://github.com/moonbitlang/moonbit-docs.git",
+      "commit": "3646e7ec1a4c81ec2b786b0cc0cefc88bb1b2965",
+      "paths": [
+        "next/index.md",
+        "next/language",
+        "next/tutorial"
+      ],
+      "exclude_dirs": [
+        "imgs"
+      ],
+      "description": "MoonBit English language documentation and tutorial"
+    },
+    {
+      "name": "typescript-go",
+      "category": "compilers",
+      "url": "https://github.com/microsoft/typescript-go.git",
+      "commit": "89d5d5b2849a0db0957065889ca58536fa6d2e4a",
+      "paths": [
+        "internal/scanner",
+        "internal/ast",
+        "internal/parser",
+        "internal/binder",
+        "internal/checker",
+        "internal/printer",
+        "internal/compiler",
+        "internal/transformers/declarations",
+        "internal/transformers/tstransforms",
+        "internal/transformers/jsxtransforms",
+        "internal/transformers/moduletransforms",
+        "internal/bundled/libs"
+      ],
+      "description": "TypeScript Go port: frontend, checker, emitter, d.ts declarations, and lib.*.d.ts"
+    },
+    {
+      "name": "oxc",
+      "category": "compilers",
+      "url": "https://github.com/oxc-project/oxc.git",
+      "commit": "ad655061ad614f9722b3417ac579511486cbe452",
+      "paths": [
+        "ARCHITECTURE.md",
+        "crates/oxc_span",
+        "crates/oxc_syntax",
+        "crates/oxc_ast",
+        "crates/oxc_lexer",
+        "crates/oxc_parser",
+        "crates/oxc_codegen",
+        "crates/oxc_isolated_declarations",
+        "crates/oxc_minifier",
+        "crates/oxc_transformer"
+      ],
+      "description": "Oxc AST, lexer, parser, codegen, isolated declarations, minifier, and transformer"
+    },
+    {
+      "name": "svelte",
+      "category": "compilers",
+      "url": "https://github.com/sveltejs/svelte.git",
+      "commit": "fc2afc507899017e36c6f1d4c2c6424918167e24",
+      "paths": [
+        "packages/svelte/src/compiler"
+      ],
+      "description": "Svelte 5 compiler phases, AST, analysis, and code generation"
+    },
+    {
+      "name": "solid",
+      "category": "compilers",
+      "url": "https://github.com/ryansolid/dom-expressions.git",
+      "commit": "c80c6289b7945505e98b62bcae0a90414bb0770e",
+      "paths": [
+        "packages/babel-plugin-jsx-dom-expressions/README.md",
+        "packages/babel-plugin-jsx-dom-expressions/src",
+        "packages/babel-plugin-jsx-dom-expressions/test",
+        "packages/dom-expressions/README.md",
+        "packages/dom-expressions/src"
+      ],
+      "description": "Solid JSX fine-grained DOM compiler transform and runtime"
+    }
+  ]
+}

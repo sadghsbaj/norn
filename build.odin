@@ -6,6 +6,7 @@ import "core:strings"
 
 SRC_DIR :: "src"
 TOOLS_DIR :: "tools"
+FETCH_REFS_TOOL :: "tools/fetch_refs.odin"
 OUT_DIR :: "out"
 FMT_CONFIG :: "odinfmt.json"
 
@@ -53,6 +54,8 @@ run_cli :: proc(args: []string) -> int {
 		return cmd_check()
 	case "test":
 		return cmd_test()
+	case "refs":
+		return cmd_refs(args[1:])
 	case "build":
 		return cmd_build(release = false)
 	case "release":
@@ -76,6 +79,7 @@ print_help :: proc() {
 	fmt.println("  fmt-check  Verify formatting without modifying files")
 	fmt.println("  check      Run strict type and vet checks")
 	fmt.println("  test       Run Odin tests with strict checks and sanitizer")
+	fmt.println("  refs       Sync external reference repositories into refs/")
 	fmt.println("  build      Build debug compiler binary into out/")
 	fmt.println("  release    Build optimized compiler binary into out/")
 	fmt.println("  ci         Run fmt-check, check, and test")
@@ -154,25 +158,58 @@ cmd_check :: proc() -> int {
 		return code
 	}
 
+	if code := run_odin_strict("check", {FETCH_REFS_TOOL, "-file"}); code != 0 {
+		return code
+	}
+
 	if has_odin_files(SRC_DIR) {
 		return run_odin_strict("check", {SRC_DIR})
 	}
 
-	fmt.println("note: no .odin files in src/ yet; checked build.odin only")
+	fmt.println("note: no .odin files in src/ yet; skipped checking src/")
 	return 0
 }
 
 cmd_test :: proc() -> int {
+	if code := run_odin_test({FETCH_REFS_TOOL, "-file"}); code != 0 {
+		return code
+	}
+
 	if !has_odin_files(SRC_DIR) {
-		fmt.println("note: no .odin files in src/ yet; skipping compiler tests")
+		fmt.println("note: no .odin files in src/ yet; skipped compiler tests")
 		return 0
 	}
 
-	when ODIN_OS == .Linux || ODIN_OS == .Darwin {
-		return run_odin_strict("test", {SRC_DIR, "-all-packages", "-sanitize:address"})
-	} else {
-		return run_odin_strict("test", {SRC_DIR, "-all-packages"})
+	return run_odin_test({SRC_DIR, "-all-packages"})
+}
+
+cmd_refs :: proc(extra_args: []string) -> int {
+	tmp_dir, out_bin, tmp_ok := make_temp_binary_path("norn-fetch-refs")
+	if !tmp_ok {
+		return 1
 	}
+	defer {
+		_ = os.remove_all(tmp_dir)
+		delete(tmp_dir)
+		delete(out_bin)
+	}
+
+	out_flag := strings.concatenate({"-out:", out_bin})
+	defer delete(out_flag)
+
+	cmd := make([dynamic]string, 0, 6 + len(STRICT_FLAGS) + len(extra_args))
+	defer delete(cmd)
+
+	append(&cmd, "odin", "run", FETCH_REFS_TOOL, "-file", out_flag)
+	for flag in STRICT_FLAGS {
+		append(&cmd, flag)
+	}
+	if len(extra_args) > 0 {
+		append(&cmd, "--")
+		append(&cmd, ..extra_args)
+	}
+
+	return run_cmd(cmd[:])
 }
 
 cmd_build :: proc(release: bool) -> int {
@@ -181,9 +218,11 @@ cmd_build :: proc(release: bool) -> int {
 		return 1
 	}
 
-	if err := os.make_directory_all(OUT_DIR); err != nil {
-		fmt.eprintf("error: failed to create %s/: %s\n", OUT_DIR, os.error_string(err))
-		return 1
+	if !os.is_directory(OUT_DIR) {
+		if err := os.make_directory_all(OUT_DIR); err != nil && err != .Exist {
+			fmt.eprintf("error: failed to create %s/: %s\n", OUT_DIR, os.error_string(err))
+			return 1
+		}
 	}
 
 	if release {
@@ -233,6 +272,65 @@ has_odin_files :: proc(root: string) -> bool {
 	}
 
 	return false
+}
+
+run_odin_test :: proc(target_args: []string) -> int {
+	tmp_dir, out_bin, tmp_ok := make_temp_binary_path("norn-test")
+	if !tmp_ok {
+		return 1
+	}
+	defer {
+		_ = os.remove_all(tmp_dir)
+		delete(tmp_dir)
+		delete(out_bin)
+	}
+
+	out_flag := strings.concatenate({"-out:", out_bin})
+	defer delete(out_flag)
+
+	args := make([dynamic]string, 0, len(target_args) + 3)
+	defer delete(args)
+
+	append(&args, ..target_args)
+	append(&args, out_flag)
+	append(&args, "-define:ODIN_TEST_FAIL_ON_BAD_MEMORY=true")
+	when ODIN_OS == .Linux || ODIN_OS == .Darwin {
+		append(&args, "-sanitize:address")
+	}
+
+	return run_odin_strict("test", args[:])
+}
+
+make_temp_binary_path :: proc(name: string) -> (tmp_dir: string, out_bin: string, ok: bool) {
+	tmp_base, base_err := os.temp_directory(context.allocator)
+	if base_err != nil {
+		fmt.eprintf("error: failed to locate temp directory: %s\n", os.error_string(base_err))
+		return "", "", false
+	}
+	defer delete(tmp_base)
+
+	dir, dir_err := os.make_directory_temp(tmp_base, "norn-build-*", context.allocator)
+	if dir_err != nil {
+		fmt.eprintf("error: failed to create temp directory: %s\n", os.error_string(dir_err))
+		return "", "", false
+	}
+
+	when ODIN_OS == .Windows {
+		bin_name := strings.concatenate({name, ".exe"})
+		defer delete(bin_name)
+	} else {
+		bin_name := name
+	}
+
+	bin_path, join_err := os.join_path({dir, bin_name}, context.allocator)
+	if join_err != nil {
+		_ = os.remove_all(dir)
+		delete(dir)
+		fmt.eprintln("error: failed to construct temp binary path")
+		return "", "", false
+	}
+
+	return dir, bin_path, true
 }
 
 run_odin_strict :: proc(subcommand: string, extra_args: []string) -> int {
