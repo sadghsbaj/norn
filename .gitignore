@@ -1,0 +1,23 @@
+# Build outputs and temporary compiler binaries
+/out/
+/build
+/build.exe
+*.exe
+*.o
+*.obj
+*.pdb
+*.ilk
+*.dSYM/
+
+# Reproducibly fetched external references (managed via tools/)
+/refs/
+
+# JS/TS interop and test harness dependencies
+node_modules/
+
+# OS and editor noise
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
